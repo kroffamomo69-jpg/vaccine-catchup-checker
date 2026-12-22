@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vaccine catch-up checker</title>
+<meta name="claude:search" content="An interactive childhood vaccination catch-up calculator based on the UAE national immunization schedule. Enter the child's age or date of birth and the ages at which each vaccine was given; it flags invalid doses, shows what is overdue or due today, and builds a catch-up plan by visit. Works like a clinic immunization schedule checker or catch-up planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mut:light-dark(#5a6170,#9aa3b2);--line:light-dark(#dde1e8,#2a303a);--pan:light-dark(#f4f6f9,#171b22);--red:light-dark(#c1121f,#ff6b73);--blue:light-dark(#0b4f8a,#6fb3f0);--amb:light-dark(#9a5a00,#f0b45a);--grn:light-dark(#1d6b3a,#6fcf97);--fill:light-dark(#0b4f8a,#123a5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+button{cursor:pointer;border-radius:6px;min-height:40px;padding:6px 12px;border:1px solid var(--line);background:var(--pan)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--fill);color:#fff;padding:28px 16px 24px}
+header .w{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px);font-weight:700}
+header p{margin:6px 0 0;max-width:62ch;opacity:.9}
+header small{opacity:.85;font-size:14px}
+main{max-width:1240px;margin:auto;padding:20px 16px 48px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><div class="w"><div><h1>Vaccine catch-up checker</h1><p>Enter the child's age and the age (or date) each vaccine was given. The checker validates every dose and lists what's missed, what's due today, and the catch-up visits.</p></div><small>Dubai Health PHC program (April 2026) · ACIP/CDC catch-up intervals</small></div></header>
+
+<main>
+<style>
+.inp section{border-top:3px solid var(--ink);padding-top:12px;margin-bottom:22px}
+.inp h2{font-size:22px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row label{display:grid;gap:4px;font-size:14px;color:var(--mut);flex:1 1 120px}
+.or{font-size:14px;color:var(--mut);padding-bottom:12px}
+.opt{display:grid;gap:6px;margin-top:12px;font-size:15px}
+.opt label{display:flex;gap:10px;align-items:center}
+.opt input[type=checkbox],.it input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--blue)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.visit{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--pan)}
+.visit>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.visit b{font-size:16px}
+.visit button{font-size:14px;min-height:34px;padding:4px 10px}
+.it{display:grid;grid-template-columns:22px minmax(0,1fr) 108px;gap:10px;align-items:center;padding:6px 12px}
+.it span{font-size:15px}.it span i{color:var(--mut);font-size:13px;font-style:normal}
+.it input[type=text]{min-height:38px;padding:6px 8px}
+.it.off input[type=text]{opacity:.35}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) 108px 40px;gap:8px;margin-bottom:8px}
+.ex button{padding:0;min-height:44px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.samp{font-size:13px;color:var(--mut);margin:0 0 10px}
+</style>
+<div class="inp">
+<section>
+<h2>Patient</h2>
+<p class="samp" id="samp">Patient details stay on this screen only. They are not saved or shared, and are cleared when the page is closed or reloaded.</p>
+<div class="row">
+<label>Date of birth<input type="date" id="dob"></label>
+<span class="or">or age</span>
+<label style="flex:0 1 80px">Years<input type="number" id="ay" min="0" max="18" inputmode="numeric"></label>
+<label style="flex:0 1 80px">Months<input type="number" id="am" min="0" max="11" inputmode="numeric"></label>
+</div>
+<div class="row" style="margin-top:10px">
+<label>Assessment date<input type="date" id="asof"></label>
+<label>Rotavirus product<select id="rota"><option value="RV1">RV1 – Rotarix (2 doses)</option><option value="RV5">RV5 – RotaTeq (3 doses)</option><option value="RVX">Unknown (treat as 3 doses)</option></select></label>
+</div>
+<div class="opt">
+<label><input type="checkbox" id="hr"> PCV high-risk or born &lt;28 weeks (4-dose PCV)</label>
+<label><input type="checkbox" id="vi"> Evidence of varicella immunity (past chickenpox)</label>
+<label><input type="checkbox" id="ha"> Include hepatitis A (not on the Dubai program; private/travel)</label>
+<label><input type="checkbox" id="ipvo"> IPV only, no OPV (weak immunity in the child or someone at home)</label>
+</div>
+</section>
+
+<section>
+<h2>Doses given</h2>
+<p class="hint" style="margin:0 0 10px">Tick what was given and type the age it was given: <b>4</b> = 4 months, <b>6y</b>, <b>10w</b>, or a date (<b>2024-05-03</b> or <b>03/05/2024</b>, needs date of birth). Use dates when exact intervals matter.</p>
+<div id="visits"></div>
+<h3 style="font-size:18px;margin:16px 0 8px">Other or extra doses</h3>
+<div id="extras"></div>
+<div class="bar"><button type="button" id="addx">+ Add dose</button><button type="button" id="clear">Clear all</button></div>
+</section>
+</div>
+
+<style>
+.res{position:relative}
+#head{font-size:clamp(28px,3.6vw,40px);font-weight:700;margin-bottom:6px}
+#sub{color:var(--mut);margin:0 0 16px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:3px solid var(--ink);margin-bottom:22px}
+.kp div{padding:10px 10px 6px 0}
+.kp b{display:block;font-size:40px;line-height:1}
+.kp span{font-size:14px;color:var(--mut)}
+@media(max-width:480px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.today{background:var(--fill);color:#fff;border-radius:10px;padding:16px 18px;margin-bottom:26px}
+.today h2{font-size:22px;margin-bottom:8px}
+.today ul{margin:0;padding-left:20px}
+.today .prod{margin-top:10px;font-size:15px;opacity:.92}
+.errs{border:2px solid var(--red);border-radius:8px;padding:10px 14px;margin-bottom:18px;color:var(--red);font-size:15px}
+.errs ul{margin:4px 0 0;padding-left:18px}
+.res h2.s{font-size:24px;border-top:3px solid var(--ink);padding-top:10px;margin:8px 0 12px}
+.plan{list-style:none;margin:0 0 10px;padding:0}
+.plan li{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.plan .when b{display:block;font-size:17px}.plan .when span{font-size:14px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:14px;background:var(--pan)}
+.chip.o{border-color:var(--red);color:var(--red)}
+.plan .sug{font-size:14px;color:var(--mut);margin-top:6px}
+@media(max-width:520px){.plan li{grid-template-columns:minmax(0,1fr);gap:6px}}
+#more{margin-bottom:26px}
+</style>
+<section class="res" aria-live="polite">
+<h2 id="head"></h2>
+<p id="sub"></p>
+<div id="errs"></div>
+<div id="miss"></div><div id="polio"></div><div class="kp" id="kp"></div>
+<div id="today"></div>
+<h2 class="s">Catch-up plan</h2>
+<ol class="plan" id="plan"></ol>
+<button type="button" id="more"></button>
+
+<style>
+.ag{border-bottom:1px solid var(--line)}
+.ag summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;cursor:pointer;list-style:none}
+.ag summary::-webkit-details-marker{display:none}
+.ag summary b{font-size:17px}
+.ag summary small{grid-column:1/-1;color:var(--mut);font-size:14px}
+.st{font-size:13px;font-weight:700;border-radius:4px;padding:2px 8px;white-space:nowrap;align-self:start;color:#fff}
+.st.overdue{background:var(--red)}.st.due{background:var(--amb)}.st.up{background:var(--blue)}.st.done{background:var(--grn)}.st.na{background:var(--mut)}
+:root[data-theme=dark] .st,.st{color:var(--bg)}
+.ag ul{margin:0 0 14px;padding-left:0;list-style:none;font-size:15px}
+.ag li{padding:3px 0 3px 26px;position:relative}
+.ag li::before{position:absolute;left:0;font-weight:700}
+.ag li.v::before{content:"✓";color:var(--grn)}.ag li.x::before{content:"✗";color:var(--red)}.ag li.e::before{content:"○";color:var(--mut)}
+.ag li i{color:var(--mut);font-style:normal}
+.ag p{margin:0 0 14px;font-size:15px;color:var(--mut)}
+.notes{font-size:15px;color:var(--mut)}
+.pol{border:2px solid var(--blue);border-radius:10px;padding:14px 18px;margin-bottom:24px}.pol h2{font-size:20px;margin-bottom:8px}.pol p{margin:0 0 8px;font-size:15px}
+.steps{margin:0 0 14px;padding-left:22px;font-size:15px}.steps li{padding:2px 0}
+.tag{font-size:12px;font-weight:700;color:var(--red);border:1px solid var(--red);border-radius:4px;padding:0 5px;margin-left:4px}
+.mt{width:100%;border-collapse:collapse;margin-bottom:22px;font-size:15px}.mt th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:6px 8px 6px 0;border-bottom:2px solid var(--ink)}.mt td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.notes li{margin-bottom:6px}
+.notes a{color:var(--blue)}
+</style>
+<h2 class="s">By vaccine</h2>
+<div id="ags"></div>
+
+<h2 class="s">Notes</h2>
+<ul class="notes">
+<li>Base schedule: Dubai Health Primary Health Care National Immunization Program, updated April 2026 — birth (BCG, HepB, RSV antibody if born in season), 2 and 4 months (Hexavalent, PCV, rotavirus), 6 months (Pentavalent DTP-Hib-HepB, OPV); OPV also at 4 months, 12 months (MMR, varicella), 15 months (PCV booster, MenACWY), 18 months (DTaP-IPV-Hib, OPV, MMR), 5–6 years (DTaP-IPV, OPV, varicella), 10–11 years (MenACWY), 13–14 years (HPV ×2), 15–18 years (Tdap, MenACWY). Healthy children get PCV as 2+1; tick high-risk/preterm &lt;28 wk for 3+1.</li>
+<li>From age 7, polio catch-up uses IPV only (CDC Table 2: 4 weeks between doses 1 and 2, 6 months between doses 2 and 3); OPV is not planned from age 7.</li>
+<li>From age 7, diphtheria-tetanus-pertussis catch-up uses Tdap (first dose Tdap, later doses Td or Tdap); DTaP and DTaP-IPV combinations are for under 7 years only.</li>
+<li>Catch-up minimum ages and intervals follow ACIP/CDC Table 2 (the same rules UpToDate's catch-up tables use). A series is never restarted. The 4-day grace period applies, except to the 28-day gap between two different live injectable vaccines.</li>
+<li>MMRV: if both doses are MMRV, the minimum gap is 3 months (CDC). HPV: children with weak immunity need 3 doses even if started before 15 (not modelled).</li>
+<li>Doses entered in months are converted at 30.4 days per month, so close intervals may be off by a few days. Use exact dates to judge borderline doses.</li>
+<li>Not covered: annual influenza (from 6 months), RSV monoclonal antibody (newborns in season), COVID-19, travel vaccines, and extra doses for immunocompromise or asplenia. OPV catch-up and BCG for older children follow the current DHA circular. IPV alone gives full individual protection against polio; OPV is a live vaccine and must not be given to children who are immunocompromised or live with someone who is.</li>
+<li>Doses given on another schedule (another emirate or country) still count if they meet the minimum age and spacing.</li>
+<li>Sources: Dubai Health PHC Recommended National Immunization Program (April 2026) · <a href="https://www.dha.gov.ae/uploads/102024/Clinical%20Guideline%20for%20Best%20Practice%20in%20Immunization20241028945.pdf">DHA Guidelines for Best Practice in Immunization (2024)</a> · <a href="https://www.doh.gov.ae/-/media/950546F00B64465CA91D7729996B3487.ashx">DOH Abu Dhabi immunization schedule (April 2026)</a> · <a href="https://cdc.gov/vaccines/hcp/imz-schedules/child-adolescent-catch-up.html">CDC catch-up schedule (2025)</a> · <a href="https://cdc.gov/vaccines/hcp/imz-schedules/child-adolescent-notes.html">CDC schedule notes</a>. This is a decision aid; check the record and current circulars before vaccinating.</li>
+</ul>
+</section>
+</main>
+
+<script>
+{
+const M=30.4375,Y=365.25,mo=m=>Math.round(m*M),yr=y=>Math.round(y*Y);
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PROD={HEXA:['Hexavalent (DTaP-IPV-Hib-HepB)',['DTP','IPV','HIB','HEPB']],PENTA:['DTaP-IPV-Hib',['DTP','IPV','HIB']],PENTAW:['DTP-Hib-HepB',['DTP','HIB','HEPB']],TETRA:['DTaP-IPV',['DTP','IPV']],DTAP:['DTaP',['DTP']],TDAP:['Tdap',['DTP']],TD:['Td',['DTP']],IPV:['IPV',['IPV']],OPV:['OPV (oral polio)',['OPV']],HIB:['Hib',['HIB']],HEPB:['Hepatitis B',['HEPB']],PCV:['PCV',['PCV']],RV1:['Rotavirus RV1',['ROTA']],RV5:['Rotavirus RV5',['ROTA']],RVX:['Rotavirus (unknown)',['ROTA']],MMR:['MMR',['MMR']],MMRV:['MMRV',['MMR','VAR']],VAR:['Varicella',['VAR']],MEN:['MenACWY',['MEN']],HPV:['HPV',['HPV']],HEPA:['Hepatitis A',['HEPA']],BCG:['BCG',['BCG']]};
+const LIVE=['MMR','MMRV','VAR'];
+const VISITS=[
+ {id:'b',n:'Birth',a:'0',it:[['BCG','BCG'],['HEPB','Hepatitis B']]},
+ {id:'m2',n:'2 months',a:'2',it:[['HEXA','Hexavalent'],['PCV','PCV'],['ROTA','Rotavirus']]},
+ {id:'m4',n:'4 months',a:'4',it:[['HEXA','Hexavalent'],['PCV','PCV'],['ROTA','Rotavirus'],['OPV','OPV']]},
+ {id:'m6',n:'6 months',a:'6',it:[['PENTAW','Pentavalent (DTP-Hib-HepB)'],['OPV','OPV'],['ROTA','Rotavirus','RV5 only','rv5'],['PCV','PCV','high-risk only','hr']]},
+ {id:'m12',n:'12 months',a:'12',it:[['MMR','MMR'],['VAR','Varicella']]},
+ {id:'m15',n:'15 months',a:'15',it:[['PCV','PCV booster'],['MEN','MenACWY']]},
+ {id:'m18',n:'18 months',a:'18',it:[['PENTA','DTaP-IPV-Hib'],['OPV','OPV'],['MMR','MMR']]},
+ {id:'g1',n:'5–6 years',a:'5y',it:[['TETRA','DTaP-IPV'],['OPV','OPV'],['VAR','Varicella']]},
+ {id:'g5',n:'10–11 years',a:'10y',it:[['MEN','MenACWY']]},
+ {id:'g8',n:'13–14 years',a:'13y',it:[['HPV','HPV dose 1'],['HPV','HPV dose 2','','','13.5y']]},
+ {id:'g11',n:'15–18 years',a:'15y',it:[['TDAP','Tdap'],['MEN','MenACWY']]}
+];
+const AG=[['HEPB','Hepatitis B'],['ROTA','Rotavirus'],['DTP','DTaP / Tdap primary series'],['IPV','Polio – IPV'],['OPV','Polio – OPV (oral drops)'],['HIB','Hib'],['PCV','Pneumococcal (PCV)'],['MMR','MMR'],['VAR','Varicella'],['MEN','Meningococcal ACWY'],['HPV','HPV'],['TDAPA','Adolescent Tdap booster'],['HEPA','Hepatitis A'],['BCG','BCG']];
+const SHORT={HEPB:'HepB',ROTA:'Rotavirus (oral)',DTP:'DTaP',IPV:'IPV',OPV:'OPV',HIB:'Hib',PCV:'PCV',MMR:'MMR',VAR:'Varicella',MEN:'MenACWY',HPV:'HPV',TDAPA:'Tdap',HEPA:'HepA',BCG:'BCG'};
+
+/* ---- rules: v = valid doses [{age,prod}], now = age in days; returns {done}|{na,why,bad}|{min,pmin,rec,why,prod} ---- */
+const R={
+HEPB(v,now){const n=v.length,a=v.map(d=>d.age);
+ if(n>=3)return{done:1};
+ if(now>=yr(19))return{na:1,why:'19 y or older – use adult schedule'};
+ if(n==0)return{min:0,rec:0,why:'from birth'};
+ if(n==1)return{min:a[0]+28,rec:mo(2),why:'4 weeks after dose 1'};
+ return{min:Math.max(a[1]+56,a[0]+112,168),rec:mo(6),why:'8 weeks after dose 2, 16 weeks after dose 1 and age 24 weeks (final dose)'};},
+ROTA(v,now,c,val){const n=v.length,a=v.map(d=>d.age);
+ const need=(c.rota=='RV1'&&v.every(d=>d.prod=='RV1'))?2:3;
+ if(n>=need)return{done:1};
+ if(now>243)return{na:1,bad:1,why:'no rotavirus dose after age 8 months 0 days'};
+ if(n==0&&now>104&&!val)return{na:1,why:'too old to start (dose 1 must be by 14 weeks 6 days)'};
+ return{min:n?a[n-1]+28:42,rec:[mo(2),mo(4),mo(6)][n],why:n?'4 weeks after previous dose':'minimum age 6 weeks',prod:c.rota};},
+DTP(v,now,c,val){const n=v.length,a=v.map(d=>d.age);
+ if(now<yr(7)){
+  if(n>=5)return{done:1};
+  if(n==4){if(a[3]>=yr(4)-4&&a[3]-a[2]>=mo(6)-4)return{done:1};return{min:Math.max(a[3]+mo(6),yr(4)),rec:yr(5),why:'age 4 y and 6 months after dose 4',prod:'DTAP'};}
+  if(n==3)return{min:Math.max(a[2]+(val?mo(4):mo(6)),mo(12)),rec:mo(18),why:val?'4 months after dose 3 and age 12 months (CDC accepts 4 months when already given; plan 6 months)':'6 months after dose 3 and age 12 months',prod:'DTAP'};
+  return{min:n?a[n-1]+28:42,rec:[mo(2),mo(4),mo(6)][n],why:n?'4 weeks after previous dose':'minimum age 6 weeks',prod:'DTAP'};}
+ if(n>=5||(n>=4&&a[3]>=yr(4)-4))return{done:1};
+ const need=n&&a[0]<mo(12)?4:3;
+ if(n>=need&&a[n-1]>=yr(4)-4)return{done:1};
+ const pr=v.some(d=>d.prod=='TDAP')?'TD':'TDAP';
+ if(n==0)return{min:0,rec:0,why:'catch-up from age 7',prod:'TDAP'};
+ if(n==1)return{min:a[0]+28,rec:0,why:'4 weeks after dose 1',prod:pr};
+ if(n==2&&a[0]<mo(12))return{min:a[1]+28,rec:0,why:'4 weeks after dose 2',prod:pr};
+ return{min:a[n-1]+mo(6),rec:0,why:'6 months after previous dose',prod:pr};},
+IPV(v,now){const n=v.length,a=v.map(d=>d.age);
+ if(n>=3){const l=a[n-1],p=a[n-2];if(l>=yr(4)-4&&l-p>=mo(6)-4)return{done:1};}
+ if(now>=yr(19))return{na:1,why:'19 y or older – use adult schedule'};
+ if(n<2)return{min:n?a[0]+28:42,rec:n?mo(4):mo(2),why:n?'4 weeks after dose 1':'minimum age 6 weeks'};
+ if(n==2)return now>=yr(4)?{min:a[1]+mo(6),rec:mo(18),why:'6 months after dose 2 (final dose, age 4 y+)'}:{min:a[1]+28,rec:mo(18),why:'4 weeks after dose 2'};
+ return{min:Math.max(a[n-1]+mo(6),yr(4)),rec:yr(5),why:'final dose at age 4 y+ and 6 months after previous'};},
+OPV(v,now){const n=v.length,a=v.map(d=>d.age);
+ if(n>=4)return{done:1};
+ if(now>=yr(7))return{na:1,why:'not used from age 7 – polio catch-up is with IPV only (CDC)'};
+ return{min:n?a[n-1]+28:42,rec:[mo(4),mo(6),mo(18),yr(5)][n],why:n?'4 weeks after previous dose':'minimum age 6 weeks'};},
+HIB(v,now){const n=v.length,a=v.map(d=>d.age);
+ if(a.some(x=>x>=mo(15)-4))return{done:1};
+ if(n>=4||(n==3&&!a.every(x=>x<mo(12)))||(n==2&&a[0]>=mo(12)))return{done:1};
+ if(now>=yr(5))return{na:1,why:'not needed for healthy children 5 y or older'};
+ if(n==0)return{min:42,rec:mo(2),why:'minimum age 6 weeks'};
+ if(n==1)return a[0]<mo(12)?{min:a[0]+28,rec:mo(4),why:'4 weeks after dose 1'}:{min:a[0]+56,rec:0,why:'8 weeks after dose 1 (final dose)'};
+ if(n==2){if(now<mo(12))return a[0]<mo(7)?{min:a[1]+28,rec:mo(6),why:'4 weeks after dose 2'}:{min:Math.max(a[1]+56,mo(12)),rec:mo(12),why:'8 weeks after dose 2 and age 12 months (final)'};
+  return{min:a[1]+56,rec:mo(18),why:'8 weeks after dose 2 (final dose)'};}
+ return{min:Math.max(a[2]+56,mo(12)),rec:mo(18),why:'8 weeks after dose 3 and age 12 months (booster)'};},
+PCV(v,now,c){const n=v.length,a=v.map(d=>d.age),hr=c.hr,last=a[n-1];
+ const b=a.filter(x=>x>=mo(12)-4).length,p=n-b,post=a.filter(x=>x>=mo(24)).length;
+ if(!hr){if(post)return{done:1};if(b>=1&&(p>=1||b>=2))return{done:1};}
+ else{if(p>=3&&b>=1)return{done:1};if(now>=mo(24)||post){const need=(n-post)<3?2:1;if(post>=need)return{done:1};}}
+ if(now>=yr(hr?6:5))return{na:1,why:hr?'6 y or older: follow high-risk PCV/PPSV23 guidance (CDC notes)':'not needed for healthy children 5 y or older'};
+ if(hr&&now>=mo(24))return{min:n?last+56:0,rec:0,why:'8 weeks after previous dose'};
+ if(b>=1)return{min:last+56,rec:0,why:'8 weeks after dose 1 (final dose)'};
+ if(now<mo(12)){const t=hr?3:2;
+  if(p<t)return{min:p?last+28:42,rec:[mo(2),mo(4),mo(6)][p],why:p?'4 weeks after previous dose':'minimum age 6 weeks'};
+  return{min:Math.max(mo(12),last+56),rec:mo(15),why:'booster at 12 months+ and 8 weeks after previous'};}
+ if(now<mo(24)){if(!p)return{min:mo(12),rec:mo(12),why:'age 12 months'};
+  return{min:Math.max(last+56,mo(12)),rec:p>=(hr?3:2)?mo(15):mo(12),why:'8 weeks after previous dose and age 12 months'};}
+ return{min:n?last+56:0,rec:0,why:'one dose (8 weeks after any previous)'};},
+MMR(v){const n=v.length;
+ if(n>=2)return{done:1};
+ return n?{min:v[0].age+28,rec:mo(18),why:'4 weeks after dose 1'}:{min:mo(12),rec:mo(12),why:'age 12 months (doses before 12 m don\'t count)'};},
+VAR(v,now,c){const n=v.length;
+ if(c.vi)return{done:1,imm:1};
+ if(n>=2)return{done:1};
+ if(!n)return{min:mo(12),rec:mo(12),why:'age 12 months'};
+ return{min:v[0].age+28,pmin:v[0].age+(now<yr(13)?mo(3):28),rec:yr(5),why:'4 weeks after dose 1 (3 months preferred under 13 y)'};},
+MEN(v,now){const n=v.length,a=v.map(d=>d.age),last=a[n-1];
+ const kid=a.filter(x=>x<yr(10)).length,ad1=a.filter(x=>x>=yr(10)&&x<yr(15)).length,ad2=a.filter(x=>x>=yr(15)).length;
+ if(ad2)return{done:1};
+ if(now>=yr(15))return{min:n?last+56:0,rec:yr(15),why:'dose at 15–18 y (8 weeks after any previous)'};
+ if(now>=yr(10))return ad1?{min:Math.max(last+56,yr(15)),rec:yr(15),why:'dose at 15–18 y'}:{min:Math.max(n?last+56:0,yr(10)),rec:yr(10),why:'dose at 10–11 y'};
+ return kid?{min:Math.max(last+56,yr(10)),rec:yr(10),why:'dose at 10–11 y'}:{min:42,rec:mo(15),why:'childhood dose at 15 months'};},
+HPV(v){const n=v.length,a=v.map(d=>d.age);
+ if(n==0)return{min:yr(9),rec:yr(13),why:'minimum age 9 y'};
+ if(n==1)return a[0]<yr(15)?{min:a[0]+28,pmin:a[0]+mo(5),rec:a[0]+mo(6),why:'5 months after dose 1 (2-dose schedule)'}:{min:a[0]+28,rec:a[0]+mo(2),why:'4 weeks after dose 1 (3-dose schedule)'};
+ if(n==2){if(a[0]<yr(15)&&a[1]-a[0]>=mo(5)-4)return{done:1};return{min:Math.max(a[1]+84,a[0]+mo(5)),rec:a[0]+mo(6),why:'12 weeks after dose 2 and 5 months after dose 1'};}
+ return{done:1};},
+HEPA(v){const n=v.length;
+ if(n>=2)return{done:1};
+ return n?{min:v[0].age+mo(6),rec:v[0].age+mo(6),why:'6 months after dose 1'}:{min:mo(12),rec:mo(12),why:'age 12 months'};},
+TDAPA(v){if(v.length)return{done:1};return{min:yr(10),rec:yr(15),why:'Tdap at 15–18 y',prod:'TDAP'};}
+};
+
+/* ---- dates & ages ---- */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pad=x=>String(x).padStart(2,'0');
+const tstr=()=>{const t=new Date();return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+function dnum(s){s=(s||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);if(m)return Date.UTC(+m[1],m[2]-1,+m[3])/864e5;
+ m=/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(s);if(m)return Date.UTC(+m[3],m[2]-1,+m[1])/864e5;return null}
+const fdate=n=>{const d=new Date(n*864e5);return d.getUTCDate()+' '+MON[d.getUTCMonth()]+' '+d.getUTCFullYear()};
+function fage(d){if(d<0)return'—';if(d<mo(3)){const w=Math.round(d/7);return d==0?'birth':w+' wk'}
+ if(d<yr(2)){const m=Math.floor(d/M+.02),w=Math.round((d-m*M)/7);return m+' mo'+(w>=1&&w<5?' '+w+' wk':'')}
+ const y=Math.floor(d/Y+.001),m=Math.floor((d-y*Y)/M+.02);return y+' y'+(m?' '+m+' mo':'')}
+function frel(d){if(d<=0)return'today';if(d<70)return'in '+Math.max(1,Math.round(d/7))+' wk';if(d<yr(2))return'in '+Math.round(d/M)+' mo';return'in '+(d/Y).toFixed(1)+' y'}
+function parseAge(s,dob){s=String(s||'').trim().toLowerCase();if(!s)return{err:'no age entered'};if(s=='birth')return 0;
+ const dn=dnum(s);if(dn!=null)return dob==null?{err:'a date needs the date of birth'}:Math.round(dn-dob);
+ const m=/^(\d+(?:\.\d+)?)\s*(y|yr|yrs|years?|m|mo|mos|months?|w|wk|wks|weeks?|d|days?)?$/.exec(s);if(!m)return{err:'can\'t read “'+s+'”'};
+ const v=+m[1],u=(m[2]||'m')[0];return Math.round(u=='y'?v*Y:u=='w'?v*7:u=='d'?v:v*M)}
+
+/* ---- state ---- */
+const SAMPLE={dob:'',ay:'',am:'',asof:'',rota:'RV1',hr:false,vi:false,ha:false,rec:{},extra:[],more:false,sample:false};
+let S;
+
+function buildVisits(){
+ $('visits').innerHTML=VISITS.map(V=>`<div class="visit"><div><b>${V.n}</b><button type="button" data-all="${V.id}">All given on time</button></div>${V.it.map((t,i)=>{const id=V.id+'-'+i;return`<label class="it" for="c-${id}"><input type="checkbox" id="c-${id}"><span>${t[1]}${t[2]?` <i>(${t[2]})</i>`:''}</span><input type="text" id="a-${id}" aria-label="${t[1]} age given" placeholder="age"></label>`}).join('')}</div>`).join('');}
+function renderExtras(){
+ const opts=Object.entries(PROD).map(([k,p])=>`<option value="${k}">${p[0]}</option>`).join('');
+ $('extras').innerHTML=S.extra.map((x,i)=>`<div class="ex"><select id="xp-${i}" aria-label="Vaccine">${opts}</select><input type="text" id="xa-${i}" placeholder="age" aria-label="Age given"><button type="button" data-rm="${i}" aria-label="Remove dose">✕</button></div>`).join('')||'<p class="hint" style="margin:0 0 6px">Add doses not covered above (e.g. separate IPV, Td, MMRV, catch-up doses).</p>';
+ S.extra.forEach((x,i)=>{$('xp-'+i).value=x.p;$('xa-'+i).value=x.v});}
+function toDom(){
+ ['dob','ay','am','asof','rota'].forEach(k=>$(k).value=S[k]??'');['hr','vi','ha','ipvo'].forEach(k=>$(k).checked=!!S[k]);
+ VISITS.forEach(V=>V.it.forEach((t,i)=>{const id=V.id+'-'+i,r=S.rec[id]||[0,''];$('c-'+id).checked=!!r[0];$('a-'+id).value=r[1]||'';$('c-'+id).closest('.it').classList.toggle('off',!r[0])}));
+ renderExtras();}
+function fromDom(){
+ ['dob','ay','am','asof','rota'].forEach(k=>S[k]=$(k).value);['hr','vi','ha','ipvo'].forEach(k=>S[k]=$(k).checked);
+ VISITS.forEach(V=>V.it.forEach((t,i)=>{const id=V.id+'-'+i;S.rec[id]=[$('c-'+id).checked?1:0,$('a-'+id).value]}));
+ S.extra.forEach((x,i)=>{x.p=$('xp-'+i).value;x.v=$('xa-'+i).value});}
+
+/* ---- engine ---- */
+function run(key,doses,now,c){
+ const rule=R[key],valid=[],out=[];
+ for(const d of doses){
+  if(d.live){out.push({...d,s:'x',why:d.live});continue}
+  const r=rule(valid,d.age,c,1);
+  if(r.done){out.push({...d,s:'e',why:'extra – series already complete'});continue}
+  if(r.na){out.push({...d,s:r.bad?'x':'e',why:r.why});continue}
+  if(d.age<r.min-4){if(key=='HEPB'&&valid.length==2&&d.age<164&&d.age>=Math.max(valid[1].age+56,valid[0].age+112)-4){out.push({...d,s:'e',why:'extra dose – normal with Hexavalent; the last hepatitis B dose must be at 24 weeks or older'});continue}
+  out.push({...d,s:'x',why:'given too early – it needed '+r.why+'. It would count from age '+fage(r.min)});continue}
+  valid.push(d);out.push({...d,s:'v'});}
+ const list=[...valid],plan=[];let t=now,end=null;
+ for(let i=0;i<8;i++){let r=rule(list,t,c);if(r.done||r.na){end=r;break}
+  let at=Math.max(t,r.pmin??r.min,r.rec??0);const r2=rule(list,at,c);if(r2.done||r2.na){end=r2;break}
+  at=Math.max(at,r2.pmin??r2.min);if(at>=yr(19)){end={beyond:1};break}
+  plan.push({key,age:at,rec:r2.rec??at,why:r2.why,prod:r2.prod,n:list.length+1});list.push({age:at,prod:r2.prod||key});t=at;}
+ return{key,out,valid,plan,end};}
+
+const grace=rec=>rec>=yr(15)?yr(3):rec<yr(2)?30:365;
+function compute(){
+ const errs=[],dob=S.dob?dnum(S.dob):null,asof=dnum(S.asof)??dnum(tstr());
+ let now=dob!=null?asof-dob:((S.ay!==''||S.am!=='')?Math.round((+S.ay||0)*Y+(+S.am||0)*M):null);
+ if(now==null)return{empty:1};
+ if(now<0)return{empty:1,msg:'Date of birth is after the assessment date.'};
+ const c={rota:S.rota,hr:S.hr,vi:S.vi},doses=[];
+ const add=(p,val,label)=>{const age=parseAge(val,dob);if(typeof age=='object'){errs.push(label+': '+age.err);return}
+  if(age>now+1){errs.push(label+': given age is after today\'s age');return}
+  if(p=='ROTA')p=c.rota;doses.push({p,age,label})};
+ VISITS.forEach(V=>V.it.forEach((t,i)=>{const r=S.rec[V.id+'-'+i];if(r&&r[0])add(t[0],r[1],V.n+' – '+t[1])}));
+ S.extra.forEach((x,i)=>{if(String(x.v).trim())add(x.p,x.v,'Extra '+PROD[x.p][0])});
+ doses.sort((a,b)=>a.age-b.age);
+ for(const d of doses)if(LIVE.includes(d.p)){const e=doses.find(o=>o!==d&&LIVE.includes(o.p)&&o.p!=d.p&&d.age-o.age>0&&d.age-o.age<28);if(e)d.live='given '+(d.age-e.age)+' days after '+PROD[e.p][0]+' – live vaccines need the same day or 4 weeks apart'}
+ const by={};doses.forEach(d=>PROD[d.p][1].forEach(k=>(by[k]=by[k]||[]).push({age:d.age,prod:d.p,label:d.label,live:d.live})));
+ const res={};
+ for(const [k] of AG){if(k=='TDAPA'||k=='BCG'||(k=='HEPA'&&!S.ha)||(k=='OPV'&&S.ipvo))continue;res[k]=run(k,by[k]||[],now,c)}
+ const PT=['TDAP','DTAP','TETRA','PENTA','HEXA','PENTAW'];const dtp=[...(by.DTP||[]).filter(d=>!d.live),...res.DTP.plan.map(p=>({age:p.age,prod:p.prod}))].filter(d=>PT.includes(d.prod)&&d.age>=yr(10)-4);
+ res.TDAPA=run('TDAPA',[],now,c);if(dtp.length&&!dtp.every(d=>(by.DTP||[]).includes(d))){res.TDAPA.plan=[];res.TDAPA.end={done:1,why:'covered by the catch-up Tdap dose in the plan'}}else if(dtp.length){res.TDAPA.plan=[];res.TDAPA.end={done:1}}
+ res.TDAPA.out=(by.DTP||[]).filter(d=>(d.prod=='TDAP'||d.prod=='TD'||PT.includes(d.prod))&&d.age>=yr(10)-4).map(d=>d.prod=='TD'?{...d,s:'e',why:'Td has no pertussis – does not count as the Tdap booster'}:{...d,s:'v'});res.TDAPA.valid=res.TDAPA.out.filter(d=>d.s=='v');
+ /* live spacing in plan: keep planned MMR/varicella on the same day or 28 days apart */
+ const mm=[...res.MMR.valid.map(d=>d.age),...res.MMR.plan.map(p=>p.age)];
+ res.VAR.plan.forEach((p,i)=>{const clash=mm.find(x=>p.age-x>0&&p.age-x<28);if(clash!=null){const dl=clash+28-p.age;res.VAR.plan.slice(i).forEach(q=>q.age+=dl)}});
+ return{now,dob,asof,errs,res,by};}
+
+function suggest(keys,age,hepInc,td){const s=new Set(keys),o=[];
+ if(age<yr(7)&&s.has('DTP')&&s.has('IPV')&&s.has('HIB')){if(age<yr(2)&&(s.has('HEPB')||(hepInc&&age<mo(5)))){o.push('Hexavalent');s.delete('HEPB')}else o.push('DTaP-IPV-Hib');['DTP','IPV','HIB'].forEach(k=>s.delete(k))}
+ else if(age<yr(2)&&s.has('DTP')&&s.has('HIB')&&s.has('HEPB')){o.push('Pentavalent (DTP-Hib-HepB)');['DTP','HIB','HEPB'].forEach(k=>s.delete(k))}
+ else if(age<yr(7)&&s.has('DTP')&&s.has('IPV')){o.push('DTaP-IPV');s.delete('DTP');s.delete('IPV')}
+ if(s.has('DTP')){o.push(age<yr(7)?'DTaP':(td||'Tdap'));s.delete('DTP')}
+ if(s.has('MMR')&&s.has('VAR')){o.push('MMR + Varicella (same day)');s.delete('MMR');s.delete('VAR')}
+ s.forEach(k=>o.push(SHORT[k]));return o.join(' · ')}
+
+const NAME=Object.fromEntries(AG);
+function fgap(d){if(d<63)return Math.round(d/7)+' weeks';if(d<yr(2))return Math.round(d/M)+' months';return (Math.round(d/Y*2)/2)+' years'}
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+function steps(r,now,lab){return r.plan.map((q,i)=>{const pv=r.plan[i-1];
+ const when=i==0?(q.age<=now?'<b>now</b>':(lab(q.age).startsWith('age')?'at <b>'+esc(lab(q.age))+'</b>':'at <b>'+esc(lab(q.age))+'</b> (age '+fage(q.age)+')')):'<b>'+fgap(q.age-pv.age)+'</b> after the '+ord(pv.n)+' dose'+(q.rec==q.age&&q.rec>=mo(12)?' (at age '+fage(q.age)+')':'');
+ return 'Give the '+ord(q.n)+' dose'+(r.key=='DTP'&&q.age>=yr(7)?' as <b>'+(q.prod=='TD'?'Td':'Tdap')+'</b>':'')+' '+when+(now-q.rec>grace(q.rec)?' <span class="tag">missed</span>':'')})}
+function polioBox(C,lab){const now=C.now,ip=C.res.IPV,op=C.res.OPV,n=ip.plan.length;
+ if(now>=yr(19))return'';
+ const prods=now<yr(2)?'Hexavalent, DTaP-IPV-Hib, DTaP-IPV or IPV alone':now<yr(7)?'DTaP-IPV-Hib (under 5 y), DTaP-IPV or IPV alone':'IPV alone (give Tdap/Td as a separate injection)';
+ const ipvTx=n?`<p><b>IPV (injection) – the child needs ${n} more dose${n>1?'s':''}.</b> ${n>1?'Spacing: '+steps(ip,now,lab).map(x=>x.replace(/^Give the /,'').replace(/ <span.*$/,'')).join('; ')+'.':'Give it '+(ip.plan[0].age<=now?'now':'at '+esc(lab(ip.plan[0].age)))+'.'} Any vaccine that contains IPV counts: ${prods}.</p>`
+  :`<p><b>IPV (injection) – complete.</b> The child is protected against polio. No more IPV is needed.</p>`;
+ let opTx;
+ if(now>=yr(7))opTx=`<p><b>OPV (oral drops) – not given from age 7.</b> Following the CDC catch-up schedule, children 7 years and older catch up on polio with <b>IPV only</b>: 2nd dose at least 4 weeks after the 1st, 3rd dose at least 6 months after the 2nd. A 4th IPV dose is not needed if the 3rd was given at age 4 or older and at least 6 months after the 2nd.</p>`;
+ else if(S.ipvo)opTx=`<p><b>OPV (oral drops) – not to be given.</b> You ticked “IPV only”. IPV alone fully protects the child. Never give OPV to a child with weak immunity or one who lives with someone with weak immunity.</p>`;
+ else if(op&&op.plan.length){const m=op.plan.length;opTx=`<p><b>OPV (oral drops) – ${m} Dubai program dose${m>1?'s':''} not given.</b> OPV is an extra on top of IPV; it helps stop polio spreading in the community. Give it with the IPV dose if the child can have a live vaccine, and follow the current DHA circular for older children. <b>Do not give OPV</b> if the child or anyone at home has weak immunity (for example cancer treatment, high-dose steroids, HIV) – tick “IPV only” above.</p>`}
+ else opTx=`<p><b>OPV (oral drops) – all Dubai program doses given.</b></p>`;
+ return`<div class="pol"><h2>Which polio vaccine can this child get?</h2>${ipvTx}${opTx}<p class="hint">Short answer: ${now>=yr(7)?'<b>IPV only</b> for this child (age 7 or older).':'<b>IPV is always acceptable</b> and is what protects the child. OPV is an extra program dose, only for children who can take a live vaccine.'}</p></div>`}
+function missTable(C,st){const now=C.now,rows=AG.filter(([k])=>C.res[k]&&C.res[k].plan.length&&(st[k].s=='overdue'||st[k].s=='due'));
+ if(!rows.length)return'';
+ return`<h2 class="s">What is missing</h2><table class="stack mt"><thead><tr><th>Vaccine</th><th>Doses missing</th><th>Doses still needed</th><th>How far apart</th></tr></thead><tbody>${rows.map(([k,n])=>{const r=C.res[k],mi=r.plan.filter(q=>now-q.rec>grace(q.rec)).length;
+ const ms=r.plan.filter(q=>q.rec<=now),lt=r.plan.filter(q=>q.rec>now);let tx=ms.map((q,i)=>i?fgap(q.age-ms[i-1].age)+' later':'Now').join(', then ');const lv=lt.map((q,i)=>{const pv=i?lt[i-1]:ms[ms.length-1];return q.rec==q.age||!pv?'at age '+fage(q.age):fgap(q.age-pv.age)+' later'});if(lv.length)tx+=(tx?'. ':'')+'Next '+(lv.length>1?'ones ':'one ')+lv.join(', then ');
+ return`<tr><td><b>${n}</b></td><td>${mi||'— (due now)'}</td><td>${r.plan.length}</td><td>${tx}</td></tr>`}).join('')}</tbody></table>`}
+function render(){
+ const C=compute(),lab=d=>C.dob!=null?fdate(C.dob+d):'age '+fage(d);
+ {const big=C.now!=null&&C.now>=yr(7);NAME.DTP=AG.find(x=>x[0]=='DTP')[1]=big?'Tdap / Td (diphtheria, tetanus, pertussis)':'DTaP (diphtheria, tetanus, pertussis)';}
+ if(C.empty){$('head').textContent='Enter the child\'s age to begin';$('sub').textContent=C.msg||'Date of birth gives exact dates; age alone gives a plan by age.';['kp','today','plan','ags','errs'].forEach(i=>$(i).innerHTML='');$('more').hidden=true;return}
+ const now=C.now,st={},items=[];
+ for(const [k] of AG){const r=C.res[k];if(!r){continue}
+  const p=r.plan[0];let s,tx;
+  if(p){if(p.age<=now){s=now-p.rec>grace(p.rec)?'overdue':'due';tx=s=='overdue'?'Incomplete':'Due now'}else if(now-p.rec>grace(p.rec)){s='overdue';tx='Incomplete'}else{s='up';tx='On time'}}
+  else if(r.end&&r.end.na&&!r.end.done){s='na';tx='Not needed'}else{s='done';tx=r.end&&r.end.imm?'Immune':r.end&&r.end.why?'Covered':'Complete'}
+  st[k]={s,tx};r.plan.forEach(q=>items.push({...q,od:q.age<=now&&s=='overdue'}))}
+ const cnt=s=>Object.values(st).filter(x=>x.s==s).length,od=cnt('overdue'),du=cnt('due');
+ $('head').textContent=od||du?(od?od+' vaccine'+(od>1?'s':'')+' incomplete':'')+(od&&du?', ':'')+(du?du+' due now':''):'All vaccines up to date for age';
+ $('sub').textContent=(C.dob!=null?'Born '+fdate(C.dob)+' · ':'')+'Age '+fage(now)+' on '+fdate(C.asof)+(now>=yr(19)?' · 19 y or older: use the adult schedule':'');
+ $('errs').innerHTML=C.errs.length?`<div class="errs"><b>Please check these entries (not counted):</b><ul>${C.errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:'';
+ $('miss').innerHTML=missTable(C,st);$('polio').innerHTML=polioBox(C,lab);$('kp').innerHTML=[['overdue','Incomplete'],['due','Due now'],['up','On time'],['done','Complete']].map(([s,l])=>`<div><b style="color:var(--${s=='overdue'?'red':s=='due'?'amb':s=='up'?'blue':'grn'})">${cnt(s)}</b><span>${l}</span></div>`).join('');
+ const hepInc=!!(C.res.HEPB&&C.res.HEPB.plan.length);
+ const tdOf=g=>{const q=g.find(x=>x.key=='DTP');return q&&q.prod=='TD'?'Td':q&&q.prod=='TDAP'?'Tdap':''};const groups={};items.forEach(q=>(groups[q.age]=groups[q.age]||[]).push(q));
+ const days=Object.keys(groups).map(Number).sort((a,b)=>a-b);
+ const tod=groups[days[0]]&&days[0]<=now?groups[days[0]]:null;
+ $('today').innerHTML=tod?`<div class="today"><h2>Give today</h2><ul>${tod.map(q=>`<li>${q.key=='DTP'&&q.age>=yr(7)?(q.prod=='TD'?'Td':'Tdap')+' (diphtheria, tetanus, pertussis)':NAME[q.key]} – dose ${q.n}</li>`).join('')}</ul><div class="prod">Suggested products: ${esc(suggest(tod.map(q=>q.key),now,hepInc,tdOf(tod)))}</div></div>`:'';
+ const lim=now+yr(1),show=S.more?days:days.filter(d=>d<=lim),hid=days.length-show.length;
+ $('plan').innerHTML=show.length?show.map(d=>{const g=groups[d];return`<li><div class="when"><b>${d<=now?'Today':C.dob!=null?esc(fdate(C.dob+d)):frel(d-now).replace(/^i/,'I')}</b><span>${d>now&&C.dob!=null?frel(d-now)+' · ':''}age ${fage(d)}</span></div><div><div class="chips">${g.map(q=>`<span class="chip${q.od?' o':''}">${q.key=='DTP'&&q.age>=yr(7)?(q.prod=='TD'?'Td':'Tdap'):SHORT[q.key]} ${q.key=='TDAPA'?'booster':'#'+q.n}</span>`).join('')}</div><div class="sug">${esc(suggest(g.map(q=>q.key),d,hepInc,tdOf(g)))}</div></div></li>`}).join(''):'<li><div class="when"><b>Nothing due</b></div><div>No further routine doses before age 18.</div></li>';
+ $('more').hidden=!hid&&!S.more;$('more').textContent=S.more?'Show only the next 12 months':'Show '+hid+' later visit'+(hid>1?'s':'');
+ const bcg=(C.by.BCG||[]);
+ $('ags').innerHTML=AG.map(([k,n])=>{
+  if(k=='BCG')return`<details class="ag"><summary><b>BCG</b><span class="st ${bcg.length?'done':'due'}">${bcg.length?'Recorded':'Not recorded'}</span><small>${bcg.length?'Given at '+fage(bcg[0].age):'Check the record and scar; catch-up per current DHA policy'}</small></summary><p>BCG is given at birth in the UAE. For older children, tuberculin/IGRA screening and age limits follow local policy.</p></details>`;
+  const r=C.res[k];if(!r)return'';const s=st[k],p=r.plan[0],v=r.valid.length;
+  const mi=r.plan.filter(q=>now-q.rec>grace(q.rec)).length;const sm=p?(mi?mi+' dose'+(mi>1?'s':'')+' missing · ':'')+r.plan.length+' more dose'+(r.plan.length>1?'s':'')+' needed · next '+(p.age<=now?'now':lab(p.age)):(r.end&&r.end.why?r.end.why:'');
+  return`<details class="ag"${s.s=='overdue'?' open':''}><summary><b>${n}</b><span class="st ${s.s}">${s.tx}</span><small>${v} dose${v==1?'':'s'} counted${sm?' · '+esc(sm):''}</small></summary>${r.plan.length?`<ol class="steps">${steps(r,now,lab).map(x=>`<li>${x}</li>`).join('')}</ol>`:''}${r.out.length?`<ul>${r.out.map(d=>`<li class="${d.s}">${esc(PROD[d.prod]?PROD[d.prod][0]:d.prod)} at ${fage(d.age)}${C.dob!=null?' ('+fdate(C.dob+d.age)+')':''}${d.s=='v'?'':` <i>– ${d.s=='x'?'does not count: ':''}${esc(d.why)}</i>`}</li>`).join('')}</ul>`:'<p>No doses recorded.</p>'}</details>`}).join('');
+}
+
+/* ---- events ---- */
+function change(){fromDom();render()}
+function start(d){
+ buildVisits();
+ S=JSON.parse(JSON.stringify(SAMPLE));if(!S.asof)S.asof=tstr();
+ toDom();render();
+ document.querySelector('.inp').addEventListener('input',e=>{const t=e.target;
+  if(t.type=='checkbox'&&t.id.startsWith('c-')){const a=$('a-'+t.id.slice(2)),it=t.closest('.it');it.classList.toggle('off',!t.checked);
+   if(t.checked&&!a.value){const [vid,i]=t.id.slice(2).split('-'),V=VISITS.find(x=>x.id==vid);a.value=V.it[i][4]||V.a}}
+  if(t.id=='dob'&&t.value){$('ay').value='';$('am').value=''}
+  if((t.id=='ay'||t.id=='am')&&t.value)$('dob').value='';
+  change()});
+ document.querySelector('.inp').addEventListener('change',e=>{if(e.target.tagName=='SELECT')change()});
+ $('visits').addEventListener('click',e=>{const b=e.target.closest('[data-all]');if(!b)return;const V=VISITS.find(x=>x.id==b.dataset.all);
+  V.it.forEach((t,i)=>{if(t[3]=='rv5'&&S.rota=='RV1')return;if(t[3]=='hr'&&!S.hr)return;const id=V.id+'-'+i;$('c-'+id).checked=true;$('c-'+id).closest('.it').classList.remove('off');if(!$('a-'+id).value)$('a-'+id).value=t[4]||V.a});change()});
+ $('extras').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;fromDom();S.extra.splice(+b.dataset.rm,1);renderExtras();change()});
+ $('addx').addEventListener('click',()=>{fromDom();S.extra.push({p:'HEXA',v:''});renderExtras();$('xa-'+(S.extra.length-1)).focus();change()});
+ $('clear').addEventListener('click',()=>{S={dob:'',ay:'',am:'',asof:tstr(),rota:S.rota,hr:false,vi:false,ha:false,rec:{},extra:[],more:false,sample:false};toDom();render()});
+ $('more').addEventListener('click',()=>{S.more=!S.more;render()});
+}
+start({});
+}
+</script>
+</body>
+</html>
